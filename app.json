@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "رولچی",
+    "slug": "rollchi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0b0b12",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rollchi.app"
+    },
+    "android": {
+      "package": "com.rollchi.app"
+    },
+    "plugins": [
+      "expo-asset"
+    ]
+  }
+}
