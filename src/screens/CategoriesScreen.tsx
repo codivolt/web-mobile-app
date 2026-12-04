@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { getBrands, getCategories, resolveImage } from "../api/client";
 import type { Brand, Category } from "../api/types";
-import { ErrorState, Loading } from "../components/States";
+import { EmptyState, ErrorState, Loading } from "../components/States";
 import { Text, TextInput } from "../components/Typography";
 import type { TabScreenProps } from "../navigation/types";
 import { colors, radius, shadow, spacing, tileGradients } from "../theme";
@@ -247,12 +247,7 @@ export function CategoriesScreen({ navigation }: Props) {
           </View>
 
           {filtered.length === 0 ? (
-            <View style={styles.empty}>
-              <View style={styles.emptyIcon}>
-                <Ionicons name="search" size={22} color={colors.faint} />
-              </View>
-              <Text style={styles.emptyText}>دسته‌ای با این اسم پیدا نشد</Text>
-            </View>
+            <EmptyState text="دسته‌ای با این اسم پیدا نشد" icon="search" />
           ) : null}
 
           {brands.length > 0 && (
@@ -363,7 +358,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   searchTint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(15,15,24,0.55)",
   },
   searchInput: {
@@ -411,8 +406,8 @@ const styles = StyleSheet.create({
   tileFeatured: { width: "100%", height: 210 },
   tileSmall: { width: "47%", height: 158 },
   tilePressed: { opacity: 0.92, transform: [{ scale: 0.985 }] },
-  tileImage: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
-  tileOverlay: { ...StyleSheet.absoluteFillObject },
+  tileImage: { ...StyleSheet.absoluteFill, width: "100%", height: "100%" },
+  tileOverlay: { ...StyleSheet.absoluteFill },
 
   tileTop: {
     position: "absolute",
@@ -462,19 +457,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-
-  empty: { alignItems: "center", gap: 10, marginTop: spacing.xl },
-  emptyIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.ink800,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  emptyText: { color: colors.muted, fontSize: 13, fontWeight: "600" },
 
   brandsSection: { marginTop: spacing.sm },
   brandScroll: { gap: 10, paddingHorizontal: spacing.lg, paddingVertical: 2 },

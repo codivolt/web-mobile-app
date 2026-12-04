@@ -12,15 +12,10 @@ import { Text } from "../components/Typography";
 import { useSlideIn, useFadeIn } from "../hooks/useAnimations";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, radius, shadow, spacing } from "../theme";
-import { formatPrice, toFaDigits } from "../utils/format";
+import { formatFaDate, formatPrice, toFaDigits } from "../utils/format";
+import { orderStatusMeta } from "../utils/orderStatus";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Orders">;
-
-const statusConfig: Record<string, { color: string; icon: keyof typeof Ionicons.glyphMap }> = {
-  paid: { color: colors.success, icon: "checkmark-circle" },
-  pending: { color: colors.warning, icon: "hourglass-outline" },
-  cancelled: { color: colors.danger, icon: "close-circle" },
-};
 
 export function OrdersScreen({ navigation }: Props) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -67,10 +62,7 @@ export function OrdersScreen({ navigation }: Props) {
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={<EmptyState text="سفارشی ثبت نشده است" />}
           renderItem={({ item }) => {
-            const config = statusConfig[item.status] ?? {
-              color: colors.muted,
-              icon: "ellipse-outline" as keyof typeof Ionicons.glyphMap,
-            };
+            const config = orderStatusMeta(item.status);
             return (
               <Pressable
                 style={({ pressed }) => [
@@ -89,9 +81,7 @@ export function OrdersScreen({ navigation }: Props) {
                         ? `#${toFaDigits(item.orderNumber)}`
                         : item.id.slice(0, 8)}
                     </Text>
-                    <Text style={styles.date}>
-                      {new Date(item.createdAt).toLocaleDateString("fa-IR")}
-                    </Text>
+                    <Text style={styles.date}>{formatFaDate(item.createdAt)}</Text>
                   </View>
                   <View
                     style={[
@@ -131,39 +121,6 @@ export function OrdersScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "transparent" },
-  header: {
-    paddingBottom: 0,
-  },
-  headerGradient: {
-    padding: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
-  },
-  headerContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  headerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: {
-    color: "#fff",
-    fontSize: 20,
-    fontWeight: "900",
-  },
-  subtitle: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 12,
-    marginTop: 2,
-  },
   content: {
     padding: spacing.lg,
     paddingTop: spacing.md,

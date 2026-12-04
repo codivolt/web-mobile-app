@@ -13,6 +13,7 @@ import {
 
 import { getArticles, resolveImage } from "../api/client";
 import type { Article } from "../api/types";
+import { ImageWithFallback } from "../components/ImageWithFallback";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { EmptyState, ErrorState, Loading } from "../components/States";
 import { Text } from "../components/Typography";
@@ -79,20 +80,11 @@ export function BlogScreen({ navigation }: Props) {
                 }
               >
                 <View style={styles.imageWrap}>
-                  {img ? (
-                    <Image
-                      source={{ uri: img }}
-                      style={styles.image}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <LinearGradient
-                      colors={colors.brandGradient}
-                      style={styles.image}
-                    >
-                      <Ionicons name="document-text" size={32} color="#fff" />
-                    </LinearGradient>
-                  )}
+                  <ImageWithFallback
+                    uri={img}
+                    style={styles.image}
+                    icon="document-text"
+                  />
                   <LinearGradient
                     colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.5)"]}
                     style={styles.imageOverlay}
@@ -123,39 +115,6 @@ export function BlogScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "transparent" },
-  header: {
-    paddingBottom: 0,
-  },
-  headerGradient: {
-    padding: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
-  },
-  headerContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  headerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: {
-    color: "#fff",
-    fontSize: 20,
-    fontWeight: "900",
-  },
-  subtitle: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 12,
-    marginTop: 2,
-  },
   content: {
     padding: spacing.lg,
     paddingTop: spacing.md,
@@ -184,7 +143,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   imageOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   contentWrap: {
     padding: 8,

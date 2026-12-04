@@ -13,15 +13,10 @@ import { Text } from "../components/Typography";
 import { useSlideIn, useFadeIn } from "../hooks/useAnimations";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, radius, shadow, spacing } from "../theme";
-import { formatPrice, toFaDigits } from "../utils/format";
+import { formatFaDate, formatPrice, toFaDigits } from "../utils/format";
+import { orderStatusMeta } from "../utils/orderStatus";
 
 type Props = NativeStackScreenProps<RootStackParamList, "OrderDetail">;
-
-const statusConfig: Record<string, { color: string; icon: keyof typeof Ionicons.glyphMap }> = {
-  paid: { color: colors.success, icon: "checkmark-circle" },
-  pending: { color: colors.warning, icon: "hourglass-outline" },
-  cancelled: { color: colors.danger, icon: "close-circle" },
-};
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
   unpaid: "پرداخت نشده",
@@ -55,10 +50,7 @@ export function OrderDetailScreen({ navigation, route }: Props) {
   if (error || !order) return <ErrorState text={error ?? "سفارش یافت نشد"} />;
 
   const total = order.totalAmount ?? order.total ?? 0;
-  const config = statusConfig[order.status] ?? {
-    color: colors.muted,
-    icon: "ellipse-outline" as keyof typeof Ionicons.glyphMap,
-  };
+  const config = orderStatusMeta(order.status);
 
   return (
     <View style={styles.screen}>
@@ -68,7 +60,7 @@ export function OrderDetailScreen({ navigation, route }: Props) {
             ? `#${toFaDigits(order.orderNumber)}`
             : order.id.slice(0, 8)
         }
-        subtitle={new Date(order.createdAt).toLocaleDateString("fa-IR")}
+        subtitle={formatFaDate(order.createdAt)}
         icon="receipt"
         onBack={() => navigation.goBack()}
         right={
@@ -191,39 +183,6 @@ export function OrderDetailScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "transparent" },
   content: { paddingBottom: 100 },
-  header: {
-    paddingBottom: 0,
-  },
-  headerGradient: {
-    padding: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
-  },
-  headerContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  headerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "900",
-  },
-  date: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 12,
-    marginTop: 2,
-  },
   statusChip: {
     flexDirection: "row",
     alignItems: "center",

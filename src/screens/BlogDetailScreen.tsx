@@ -12,6 +12,7 @@ import { Text } from "../components/Typography";
 import { useSlideIn, useFadeIn } from "../hooks/useAnimations";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, radius, shadow, spacing } from "../theme";
+import { formatFaDate } from "../utils/format";
 
 type Props = NativeStackScreenProps<RootStackParamList, "BlogDetail">;
 
@@ -100,9 +101,7 @@ export function BlogDetailScreen({ navigation, route }: Props) {
           <View style={styles.dateRow}>
             <Ionicons name="calendar-outline" size={14} color={colors.muted} />
             <Text style={styles.date}>
-              {new Date(
-                article.publishedAt ?? article.createdAt!,
-              ).toLocaleDateString("fa-IR")}
+              {formatFaDate(article.publishedAt ?? article.createdAt)}
             </Text>
           </View>
         ) : null}
@@ -132,7 +131,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.ink800,
   },
   imageOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   titleRow: {
     flexDirection: "row",

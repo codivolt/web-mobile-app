@@ -180,7 +180,7 @@ export function ProductsScreen({ navigation, route }: Props) {
               <Pressable style={styles.more} onPress={loadMore}>
                 <Text style={styles.moreText}>مشاهده محصولات بیشتر</Text>
               </Pressable>
-            ) : null
+            ) : undefined
           }
           renderItem={({ item }) => (
             <ProductCard
@@ -210,27 +210,6 @@ export function ProductsScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "transparent" },
-  header: {
-    paddingBottom: 0,
-  },
-  headerGradient: {
-    padding: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
-  },
-  headerContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: spacing.md,
-  },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 22,
-    fontWeight: "900",
-  },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",

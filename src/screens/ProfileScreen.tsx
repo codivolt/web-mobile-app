@@ -452,7 +452,7 @@ export function ProfileScreen() {
             </View>
           )}
         />
-        <Pressable style={styles.modalBtn} onPress={handleSaveProfile}>
+        <Pressable style={styles.modalBtn} onPress={() => handleSaveProfile()}>
           <Text style={styles.modalBtnText}>ذخیره</Text>
         </Pressable>
       </BottomSheetModal>
@@ -495,7 +495,7 @@ export function ProfileScreen() {
             </View>
           )}
         />
-        <Pressable style={styles.modalBtn} onPress={handleChangePassword}>
+        <Pressable style={styles.modalBtn} onPress={() => handleChangePassword()}>
           <Text style={styles.modalBtnText}>تغییر رمز</Text>
         </Pressable>
       </BottomSheetModal>
@@ -522,7 +522,7 @@ export function ProfileScreen() {
             </View>
           )}
         />
-        <Pressable style={styles.modalBtn} onPress={handleApplyReferral}>
+        <Pressable style={styles.modalBtn} onPress={() => handleApplyReferral()}>
           <Text style={styles.modalBtnText}>ثبت کد</Text>
         </Pressable>
       </BottomSheetModal>
@@ -672,7 +672,7 @@ export function ProfileScreen() {
                 <Pressable style={styles.cancelBtn} onPress={() => { setShowAddressForm(false); addressForm.reset(); }}>
                   <Text style={styles.cancelText}>انصراف</Text>
                 </Pressable>
-                <Pressable style={styles.saveAddressBtn} onPress={handleAddAddress}>
+                <Pressable style={styles.saveAddressBtn} onPress={() => handleAddAddress()}>
                   <Text style={styles.saveAddressText}>ذخیره آدرس</Text>
                 </Pressable>
               </View>
@@ -855,39 +855,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   logoutText: { color: colors.danger, fontWeight: "800", fontSize: 14 },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "flex-end",
-  },
-  modalSheet: {
-    backgroundColor: colors.ink900,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    maxHeight: "80%",
-  },
-  modalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: spacing.lg,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-  },
-  modalTitle: { color: "#fff", fontSize: 18, fontWeight: "900" },
-  modalContent: { padding: spacing.lg },
-  input: {
-    backgroundColor: colors.ink850,
-    borderRadius: radius.md,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    color: colors.text,
-    fontSize: 14,
-    marginBottom: 10,
-  },
-  message: { color: colors.brandLight, fontSize: 13, marginBottom: 10 },
   modalBtn: {
     backgroundColor: colors.brand,
     borderRadius: radius.md,

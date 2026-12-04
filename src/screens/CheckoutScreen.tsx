@@ -598,7 +598,7 @@ export function CheckoutScreen({ navigation }: Props) {
           </View>
         )}
       />
-      <Pressable style={styles.saveBtn} onPress={saveAddress}>
+      <Pressable style={styles.saveBtn} onPress={() => saveAddress()}>
         <LinearGradient
           colors={colors.brandGradient}
           start={{ x: 0, y: 0 }}
@@ -617,25 +617,6 @@ export function CheckoutScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "transparent" },
   content: { paddingBottom: 100 },
-  header: { paddingBottom: 0 },
-  headerGradient: {
-    padding: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
-  },
-  headerContent: { flexDirection: "row", alignItems: "center", gap: 12 },
-  headerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: { color: "#fff", fontSize: 20, fontWeight: "900" },
-  subtitle: { color: "rgba(255,255,255,0.7)", fontSize: 12, marginTop: 2 },
   sectionTitle: {
     color: colors.text,
     fontSize: 16,
@@ -673,16 +654,6 @@ const styles = StyleSheet.create({
   addressText: { color: colors.muted, marginTop: 2, lineHeight: 20, fontSize: 13 },
   phoneRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 },
   phoneText: { color: colors.muted, fontSize: 12 },
-  form: { paddingHorizontal: spacing.lg, gap: 10 },
-  input: {
-    backgroundColor: colors.ink850,
-    borderRadius: radius.md,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    fontSize: 14,
-  },
   multiline: { height: 90, textAlignVertical: "top" },
   field: {
     marginBottom: spacing.md,

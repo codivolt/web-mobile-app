@@ -15,11 +15,17 @@ export function Loading() {
   );
 }
 
-export function EmptyState({ text }: { text: string }) {
+export function EmptyState({
+  text,
+  icon = "bag-outline",
+}: {
+  text: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+}) {
   return (
     <View style={styles.center}>
       <View style={styles.iconWrap}>
-        <Ionicons name="bag-outline" size={40} color={colors.muted} />
+        <Ionicons name={icon} size={40} color={colors.muted} />
       </View>
       <Text style={styles.text}>{text}</Text>
     </View>

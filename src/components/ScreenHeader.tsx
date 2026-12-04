@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   tint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(11,11,18,0.55)",
   },
   content: {

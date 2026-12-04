@@ -11,6 +11,7 @@ import {
 } from "react-native";
 
 import { resolveImage } from "../api/client";
+import { ImageWithFallback } from "../components/ImageWithFallback";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { EmptyState } from "../components/States";
 import { Text } from "../components/Typography";
@@ -66,20 +67,12 @@ export function CartScreen({ navigation }: Props) {
           return (
             <View key={item.product.id} style={styles.row}>
               <View style={styles.imageWrap}>
-                {img ? (
-                  <Image
-                    source={{ uri: img }}
-                    style={styles.image}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <LinearGradient
-                    colors={colors.brandGradient}
-                    style={[styles.image, styles.placeholder]}
-                  >
-                    <Ionicons name="cube-outline" size={28} color="#fff" />
-                  </LinearGradient>
-                )}
+                <ImageWithFallback
+                  uri={img}
+                  style={styles.image}
+                  icon="cube-outline"
+                  iconSize={28}
+                />
               </View>
               <View style={styles.info}>
                 <Text style={styles.name} numberOfLines={2}>
@@ -164,27 +157,6 @@ export function CartScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "transparent" },
   content: { paddingBottom: 100 },
-  header: {
-    paddingBottom: spacing.lg,
-  },
-  headerGradient: {
-    padding: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
-  },
-  headerContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  title: { color: "#fff", fontSize: 24, fontWeight: "900" },
-  subtitle: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 13,
-    marginTop: 4,
-  },
   countBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -213,7 +185,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.ink800,
   },
-  placeholder: { alignItems: "center", justifyContent: "center" },
   info: { flex: 1, marginLeft: 12 },
   name: {
     color: colors.text,

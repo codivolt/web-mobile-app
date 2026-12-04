@@ -61,7 +61,7 @@ export function AcidBackground() {
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: colors.ink950,
     overflow: "hidden",
     zIndex: 0,

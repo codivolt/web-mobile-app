@@ -7,6 +7,7 @@ import { resolveImage } from "../api/client";
 import type { Product } from "../api/types";
 import { colors, radius, shadow } from "../theme";
 import { formatPrice } from "../utils/format";
+import { ImageWithFallback } from "./ImageWithFallback";
 import { Text } from "./Typography";
 
 interface Props {
@@ -28,20 +29,13 @@ export function ProductCard({ product, onPress, right, style }: Props) {
       ]}
     >
       <View style={styles.imageWrap}>
-        {image ? (
-          <Image
-            source={{ uri: image }}
-            style={styles.image}
-            resizeMode="cover"
-          />
-        ) : (
-          <LinearGradient
-            colors={colors.brandGradient}
-            style={styles.image}
-          >
-            <Ionicons name="cube" size={36} color={colors.ink950} />
-          </LinearGradient>
-        )}
+        <ImageWithFallback
+          uri={image}
+          style={styles.image}
+          icon="cube"
+          iconSize={36}
+          iconColor={colors.ink950}
+        />
         <LinearGradient
           colors={["rgba(0,0,0,0)", "rgba(11,11,18,0.55)"]}
           style={styles.imageOverlay}
@@ -100,7 +94,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   imageOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   corner: {
     position: "absolute",

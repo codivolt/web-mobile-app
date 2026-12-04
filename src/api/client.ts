@@ -17,8 +17,14 @@ import type {
   User,
 } from "./types";
 
+/**
+ * API base URL, read from the environment. `.env.example` declares it empty and
+ * each environment fills it in:
+
+EXPO_PUBLIC_API_URL=
+ */
 export const API_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
+  process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000";
 
 const TOKEN_KEY = "rollchi_token";
 const GUEST_CART_KEY = "rollchi_guest_cart";

@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(5,5,10,0.62)",
   },
   drawer: {
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   drawerTint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(11,11,18,0.42)",
   },
   drawerEdge: {

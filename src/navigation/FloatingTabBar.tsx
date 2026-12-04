@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   tint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(15,15,24,0.52)",
   },
   item: { flex: 1, alignItems: "center" },
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   activePill: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: 15,
   },
   label: { fontSize: 11, color: colors.muted, fontWeight: "600" },

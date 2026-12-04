@@ -22,6 +22,7 @@ import {
 } from "../api/client";
 import type { Product, ProductAttributeValue } from "../api/types";
 import { ProductCard } from "../components/ProductCard";
+import { ImageWithFallback } from "../components/ImageWithFallback";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { ErrorState, Loading } from "../components/States";
 import { Text } from "../components/Typography";
@@ -141,20 +142,12 @@ export function ProductDetailScreen({ navigation, route }: Props) {
           },
         ]}
       >
-        {galleryImages.length > 0 ? (
-          <Image
-            source={{ uri: resolveImage(galleryImages[activeImage]?.imageUrl) ?? "" }}
-            style={styles.image}
-            resizeMode="cover"
-          />
-        ) : (
-          <LinearGradient
-            colors={colors.brandGradient}
-            style={[styles.image, styles.placeholder]}
-          >
-            <Ionicons name="cube" size={64} color="#fff" />
-          </LinearGradient>
-        )}
+        <ImageWithFallback
+          uri={resolveImage(galleryImages[activeImage]?.imageUrl)}
+          style={styles.image}
+          icon="cube"
+          iconSize={64}
+        />
         {galleryImages.length > 1 ? (
           <View style={styles.thumbnails}>
             {galleryImages.map((img, index) => (
@@ -458,7 +451,6 @@ const styles = StyleSheet.create({
     maxHeight: 340,
     backgroundColor: colors.ink800,
   },
-  placeholder: { alignItems: "center", justifyContent: "center" },
   cartBadge: {
     position: "absolute",
     top: -4,
@@ -680,15 +672,6 @@ const styles = StyleSheet.create({
   specLabel: { color: colors.muted, fontSize: 13 },
   specValue: { color: colors.textDim, fontSize: 13, fontWeight: "600" },
   actions: { marginTop: spacing.lg, marginHorizontal: spacing.lg, gap: 10 },
-  primaryBtn: { borderRadius: radius.lg, overflow: "hidden" },
-  gradientBtn: {
-    paddingVertical: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  primaryText: { color: "#fff", fontWeight: "800", fontSize: 16 },
   secondaryRow: { flexDirection: "row-reverse", gap: 10 },
   secondaryBtn: {
     flex: 1,
@@ -738,7 +721,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   bottomTint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(11,11,18,0.62)",
   },
   bottomRow: {
