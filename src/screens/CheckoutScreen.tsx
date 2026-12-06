@@ -132,7 +132,31 @@ export function CheckoutScreen({ navigation }: Props) {
 
   const saveAddress = addressForm.handleSubmit(async (data) => {
     try {
-      const created = await createAddress(data);
+      let picked: { lat: number; lng: number } | null = null;
+      try {
+        const q = [data.province, data.city, data.address].filter(Boolean).join(' ');
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fa&q=${encodeURIComponent(q)}`);
+        const json = await res.json();
+        if (json && json[0]) picked = { lat: Number(json[0].lat), lng: Number(json[0].lon) };
+      } catch {}
+      if (!picked) {
+        try {
+          const q2 = [data.city, data.province].filter(Boolean).join(' ');
+          const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fa&q=${encodeURIComponent(q2)}`);
+          const json = await res.json();
+          if (json && json[0]) picked = { lat: Number(json[0].lat), lng: Number(json[0].lon) };
+        } catch {}
+      }
+      const created = await createAddress({
+        recipientName: data.fullName,
+        phone: data.phone,
+        province: data.province,
+        city: data.city,
+        postalCode: data.postalCode || undefined,
+        addressLine: data.address,
+        latitude: picked?.lat ?? null,
+        longitude: picked?.lng ?? null,
+      });
       setAddresses((current) => [...current, created]);
       setSelectedId(created.id);
       setShowForm(false);
@@ -276,10 +300,12 @@ export function CheckoutScreen({ navigation }: Props) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.addressTitle}>
-                  {a.title || a.fullName || "آدرس"}
+                  {a.title || a.recipientName || a.fullName || "آدرس"}
                 </Text>
                 <Text style={styles.addressText}>
-                  {[a.province, a.city, a.address].filter(Boolean).join(" - ")}
+                  {[a.province, a.city, a.addressLine ?? a.address]
+                    .filter(Boolean)
+                    .join(" - ")}
                 </Text>
                 {a.postalCode ? (
                   <Text style={styles.addressText}>کد پستی: {a.postalCode}</Text>

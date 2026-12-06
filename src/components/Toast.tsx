@@ -11,6 +11,8 @@ export interface ToastData {
   type?: "success" | "error" | "info";
   actionLabel?: string;
   onAction?: () => void;
+  /** How long the toast stays on screen, in ms. */
+  duration?: number;
 }
 
 interface ToastProps {
@@ -30,7 +32,7 @@ export function Toast({ toast, onHide }: ToastProps) {
           duration: 300,
           useNativeDriver: true,
         }),
-        Animated.delay(toast.actionLabel ? 4000 : 2000),
+        Animated.delay(toast.duration ?? (toast.actionLabel ? 4000 : 2000)),
         Animated.timing(anim, {
           toValue: 0,
           duration: 300,

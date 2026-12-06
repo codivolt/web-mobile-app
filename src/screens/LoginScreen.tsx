@@ -14,12 +14,14 @@ import { AcidBackground } from "../components/AcidBackground";
 import { GlassPanel } from "../components/GlassPanel";
 import { Text, TextInput } from "../components/Typography";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { colors, radius, spacing } from "../theme";
 
 const LOGO = require("../../assets/rollchi-logo.webp");
 
 export function LoginScreen() {
   const { sendCode, verifyCode } = useAuth();
+  const { showToast } = useToast();
   const [step, setStep] = useState<"phone" | "code">("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -34,7 +36,14 @@ export function LoginScreen() {
     }
     setBusy(true);
     try {
-      await sendCode(phone.trim());
+      const res = await sendCode(phone.trim());
+      if (__DEV__ && res?.devCode) {
+        showToast({
+          message: `کد تایید (dev): ${res.devCode}`,
+          type: "info",
+          duration: 8000,
+        });
+      }
       setStep("code");
     } catch (e) {
       setError((e as Error).message);

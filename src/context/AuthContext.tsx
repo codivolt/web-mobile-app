@@ -7,10 +7,16 @@ interface AuthContextValue {
   token: string | null;
   user: User | null;
   loading: boolean;
-  sendCode: (phone: string) => Promise<void>;
+  sendCode: (phone: string) => Promise<SendCodeResponse>;
   verifyCode: (phone: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+}
+
+export interface SendCodeResponse {
+  message: string;
+  /** Only returned by the API outside production. */
+  devCode?: string;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -37,7 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const sendCode = async (phone: string) => {
-    await api("/auth/send-code", {
+    return api<SendCodeResponse>("/auth/send-code", {
       method: "POST",
       body: JSON.stringify({ phone }),
     });

@@ -25,6 +25,7 @@ import {
   updateProfile,
 } from "../api/client";
 import type { Address } from "../api/types";
+import { AddressMapPicker, type LatLng } from "../components/AddressMapPicker";
 import { BottomSheetModal } from "../components/BottomSheetModal";
 import { GlassPanel } from "../components/GlassPanel";
 import { Text, TextInput } from "../components/Typography";
@@ -36,6 +37,7 @@ import { useToast } from "../context/ToastContext";
 import { useSlideIn, useFadeIn } from "../hooks/useAnimations";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, radius, shadow, spacing } from "../theme";
+import { geocodeAddress, reverseGeocode } from "../utils/geocode";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -74,6 +76,7 @@ export function ProfileScreen() {
   const [addressesVisible, setAddressesVisible] = useState(false);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [showAddressForm, setShowAddressForm] = useState(false);
+  const [addressCoords, setAddressCoords] = useState<LatLng | null>(null);
 
   const profileForm = useForm<ProfileForm>({
     defaultValues: { firstName: user?.firstName ?? "", lastName: user?.lastName ?? "" },
@@ -102,6 +105,25 @@ export function ProfileScreen() {
   useEffect(() => {
     profileForm.reset({ firstName: user?.firstName ?? "", lastName: user?.lastName ?? "" });
   }, [user]);
+
+  // Auto-load address inputs when the map marker moves
+  useEffect(() => {
+    if (!addressCoords) return;
+    let cancelled = false;
+    (async () => {
+      const res = await reverseGeocode(addressCoords.latitude, addressCoords.longitude);
+      if (cancelled || !res) return;
+      if (res.province) addressForm.setValue("province", res.province, { shouldDirty: true });
+      if (res.city) addressForm.setValue("city", res.city, { shouldDirty: true });
+      const currentAddress = addressForm.getValues("address");
+      if (res.address && !currentAddress?.trim()) {
+        addressForm.setValue("address", res.address, { shouldDirty: true });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [addressCoords?.latitude, addressCoords?.longitude]);
 
   const loadAddresses = async () => {
     try {
@@ -180,10 +202,47 @@ export function ProfileScreen() {
     } catch {}
   };
 
+  const handleLocateOnMap = async () => {
+    const values = addressForm.getValues();
+    const found = await geocodeAddress({
+      province: values.province,
+      city: values.city,
+      address: values.address,
+    });
+    if (found) {
+      setAddressCoords(found);
+    } else {
+      showToast({
+        message: "آدرس روی نقشه پیدا نشد؛ نشانگر را دستی جابه‌جا کنید",
+        type: "info",
+        duration: 4000,
+      });
+    }
+  };
+
   const handleAddAddress = addressForm.handleSubmit(async (data) => {
     try {
-      await createAddress(data);
+      let picked: LatLng | null = addressCoords;
+      if (!picked) {
+        picked = await geocodeAddress({
+          province: data.province,
+          city: data.city,
+          address: data.address,
+        });
+        if (picked) setAddressCoords(picked);
+      }
+      await createAddress({
+        recipientName: data.fullName,
+        phone: data.phone,
+        province: data.province,
+        city: data.city,
+        postalCode: data.postalCode || undefined,
+        addressLine: data.address,
+        latitude: picked?.latitude ?? null,
+        longitude: picked?.longitude ?? null,
+      });
       addressForm.reset();
+      setAddressCoords(null);
       setShowAddressForm(false);
       loadAddresses();
       showToast({ message: "آدرس اضافه شد", type: "success" });
@@ -541,8 +600,8 @@ export function ProfileScreen() {
             addresses.map((a) => (
               <View key={a.id} style={styles.addressCard}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.addressTitle}>{a.title || a.fullName || "آدرس"}</Text>
-                  <Text style={styles.addressText}>{[a.province, a.city, a.address].filter(Boolean).join(" - ")}</Text>
+                  <Text style={styles.addressTitle}>{a.title || a.recipientName || a.fullName || "آدرس"}</Text>
+                  <Text style={styles.addressText}>{[a.province, a.city, a.addressLine ?? a.address].filter(Boolean).join(" - ")}</Text>
                   {a.postalCode ? <Text style={styles.addressText}>کد پستی: {a.postalCode}</Text> : null}
                   {a.isDefault ? (
                     <View style={styles.defaultBadge}>
@@ -668,8 +727,16 @@ export function ProfileScreen() {
                   </View>
                 )}
               />
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>موقعیت روی نقشه</Text>
+                <AddressMapPicker value={addressCoords} onChange={setAddressCoords} />
+                <Pressable style={styles.addAddressBtn} onPress={handleLocateOnMap}>
+                  <Ionicons name="search-outline" size={16} color={colors.brandLight} />
+                  <Text style={styles.addAddressText}>پیدا کردن روی نقشه</Text>
+                </Pressable>
+              </View>
               <View style={styles.formActions}>
-                <Pressable style={styles.cancelBtn} onPress={() => { setShowAddressForm(false); addressForm.reset(); }}>
+                <Pressable style={styles.cancelBtn} onPress={() => { setShowAddressForm(false); addressForm.reset(); setAddressCoords(null); }}>
                   <Text style={styles.cancelText}>انصراف</Text>
                 </Pressable>
                 <Pressable style={styles.saveAddressBtn} onPress={() => handleAddAddress()}>
@@ -678,7 +745,13 @@ export function ProfileScreen() {
               </View>
             </View>
           ) : (
-            <Pressable style={styles.addAddressBtn} onPress={() => setShowAddressForm(true)}>
+            <Pressable
+              style={styles.addAddressBtn}
+              onPress={() => {
+                setAddressCoords(null);
+                setShowAddressForm(true);
+              }}
+            >
               <Ionicons name="add-circle-outline" size={18} color={colors.brandLight} />
               <Text style={styles.addAddressText}>افزودن آدرس جدید</Text>
             </Pressable>

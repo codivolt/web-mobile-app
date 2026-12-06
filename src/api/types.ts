@@ -85,6 +85,8 @@ export interface Address {
   postalCode?: string | null;
   address?: string | null;
   addressLine?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   isDefault?: boolean;
 }
 

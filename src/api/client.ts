@@ -166,7 +166,11 @@ export const uploadReceipt = (orderId: string, file: { uri: string; name: string
   return apiMultipart<Order>(`/orders/${orderId}/receipt`, formData);
 };
 
-export const getAddresses = () => api<Address[]>("/addresses?limit=50");
+export const getAddresses = async (): Promise<Address[]> => {
+  // The endpoint is paginated, so the list lives under `data`.
+  const res = await api<Paginated<Address> | Address[]>("/addresses?limit=50");
+  return Array.isArray(res) ? res : (res?.data ?? []);
+};
 
 export const createAddress = (body: Partial<Address>) =>
   api<Address>("/addresses", { method: "POST", body: JSON.stringify(body) });
