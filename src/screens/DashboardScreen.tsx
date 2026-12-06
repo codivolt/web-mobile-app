@@ -1,71 +1,222 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
 
-import { getDashboardStats, resolveImage } from "../api/client";
-import type { DashboardStats } from "../api/types";
+import { getOrders } from "../api/client";
+import type { Order } from "../api/types";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { Text } from "../components/Typography";
 import { useToast } from "../context/ToastContext";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, radius, shadow, spacing } from "../theme";
-import { formatPrice, toFaDigits } from "../utils/format";
+import { formatFaDate, formatPrice, toFaDigits } from "../utils/format";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Dashboard">;
 
-const STATUS_COLORS: Record<string, string> = {
-  "در انتظار": colors.warning,
-  "در حال پردازش": colors.brandLight,
-  "ارسال شده": colors.brand,
-  "تحویل شده": colors.success,
-  "لغو شده": colors.danger,
-  "ناموفق": colors.danger,
+const PAGE_SIZE = 100;
+const MAX_PAGES = 10;
+
+/** Persian labels for the order status codes returned by the API. */
+const STATUS_LABELS: Record<string, string> = {
+  pending: "در انتظار",
+  processing: "در حال پردازش",
+  shipped: "ارسال شده",
+  delivered: "تحویل شده",
+  cancelled: "لغو شده",
+  failed: "ناموفق",
 };
 
-function isoDate(d: Date) {
-  return d.toISOString().slice(0, 10);
+const STATUS_COLORS: Record<string, string> = {
+  pending: colors.warning,
+  processing: colors.brandLight,
+  shipped: colors.brand,
+  delivered: colors.success,
+  cancelled: colors.danger,
+  failed: colors.danger,
+};
+
+function orderAmount(order: Order): number {
+  return Number(order.totalAmount ?? order.total ?? 0);
+}
+
+/** Loads every page of the signed-in user's orders, de-duplicated by id. */
+async function loadAllOrders(): Promise<Order[]> {
+  const byId = new Map<string, Order>();
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const res = await getOrders(page, PAGE_SIZE);
+    res.data.forEach((order) => byId.set(order.id, order));
+    totalPages = Math.max(res.totalPages ?? 1, 1);
+    page += 1;
+  } while (page <= totalPages && page <= MAX_PAGES);
+  return [...byId.values()];
+}
+
+interface OwnStats {
+  totalOrders: number;
+  paidOrders: number;
+  totalRevenue: number;
+  averageOrderValue: number;
+  monthly: { label: string; revenue: number }[];
+  statusBreakdown: { key: string; label: string; value: number }[];
+  topProducts: { key: string; name: string; quantity: number; revenue: number }[];
+}
+
+function buildStats(orders: Order[]): OwnStats {
+  const paid = orders.filter((order) => order.paymentStatus === "paid");
+  const totalRevenue = paid.reduce((sum, order) => sum + orderAmount(order), 0);
+
+  // Last six months of spending.
+  const now = new Date();
+  const months: { key: string; label: string; revenue: number }[] = [];
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({
+      key: `${d.getFullYear()}-${d.getMonth()}`,
+      label: d.toLocaleDateString("fa-IR", { month: "long" }),
+      revenue: 0,
+    });
+  }
+  paid.forEach((order) => {
+    const d = new Date(order.createdAt);
+    if (Number.isNaN(d.getTime())) return;
+    const bucket = months.find(
+      (m) => m.key === `${d.getFullYear()}-${d.getMonth()}`,
+    );
+    if (bucket) bucket.revenue += orderAmount(order);
+  });
+
+  const statusCounts = new Map<string, number>();
+  orders.forEach((order) => {
+    statusCounts.set(order.status, (statusCounts.get(order.status) ?? 0) + 1);
+  });
+  const statusBreakdown = [...statusCounts.entries()]
+    .map(([key, value]) => ({
+      key,
+      label: STATUS_LABELS[key] ?? key,
+      value,
+    }))
+    .sort((a, b) => b.value - a.value);
+
+  const productTotals = new Map<
+    string,
+    { name: string; quantity: number; revenue: number }
+  >();
+  orders.forEach((order) => {
+    (order.items ?? []).forEach((item) => {
+      const name =
+        item.productName ?? item.productNameSnapshot ?? "محصول سفارش";
+      const key = item.productId ?? name;
+      const entry =
+        productTotals.get(key) ?? { name, quantity: 0, revenue: 0 };
+      entry.quantity += item.quantity ?? 0;
+      entry.revenue +=
+        Number(item.totalPrice ?? Number(item.unitPrice ?? 0) * (item.quantity ?? 0));
+      productTotals.set(key, entry);
+    });
+  });
+  const topProducts = [...productTotals.entries()]
+    .map(([key, entry]) => ({ key, ...entry }))
+    .sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue)
+    .slice(0, 5);
+
+  return {
+    totalOrders: orders.length,
+    paidOrders: paid.length,
+    totalRevenue,
+    averageOrderValue: paid.length ? Math.round(totalRevenue / paid.length) : 0,
+    monthly: months,
+    statusBreakdown,
+    topProducts,
+  };
 }
 
 export function DashboardScreen({ navigation }: Props) {
   const { showToast } = useToast();
-  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [orders, setOrders] = useState<Order[] | null>(null);
   const [loading, setLoading] = useState(true);
-  const [from, setFrom] = useState(isoDate(new Date(Date.now() - 29 * 86400000)));
-  const [to, setTo] = useState(isoDate(new Date()));
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const load = async (f = from, t = to) => {
-    setLoading(true);
-    try {
-      setStats(await getDashboardStats(f, t));
-    } catch (e) {
-      showToast({ message: (e as Error).message, type: "error" });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = useCallback(
+    async (mode: "initial" | "refresh") => {
+      if (mode === "refresh") setRefreshing(true);
+      else setLoading(true);
+      try {
+        setOrders(await loadAllOrders());
+        setError(null);
+      } catch (e) {
+        setError((e as Error).message);
+        if (mode === "refresh") {
+          showToast({ message: (e as Error).message, type: "error" });
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [showToast],
+  );
 
   useEffect(() => {
-    load();
-  }, []);
+    void load("initial");
+  }, [load]);
 
-  const maxRevenue = Math.max(1, ...(stats?.salesOverTime.map((s) => s.revenue) ?? [1]));
-  const maxQty = Math.max(1, ...(stats?.bestSellingProducts.map((p) => p.quantitySold) ?? [1]));
-  const totalStatus = stats?.statusBreakdown.reduce((s, x) => s + x.value, 0) ?? 0;
+  const stats = useMemo(
+    () => (orders ? buildStats(orders) : null),
+    [orders],
+  );
 
-  const summary = stats?.summary;
-  const cards: { label: string; value: string; icon: keyof typeof Ionicons.glyphMap; color: "primary" | "secondary" | "accent" | "success" }[] = [
-    { label: "تعداد فروش", value: toFaDigits(summary?.paidOrders ?? 0), icon: "cart-outline", color: "primary" },
-    { label: "مبلغ فروش", value: `${formatPrice(summary?.totalRevenue ?? 0)} ت`, icon: "cash-outline", color: "secondary" },
-    { label: "تعداد سفارش", value: toFaDigits(summary?.totalOrders ?? 0), icon: "receipt-outline", color: "accent" },
-    { label: "میانگین ارزش سفارش", value: `${formatPrice(summary?.averageOrderValue ?? 0)} ت`, icon: "people-outline", color: "success" },
+  const maxMonthly = Math.max(
+    1,
+    ...(stats?.monthly.map((m) => m.revenue) ?? [1]),
+  );
+  const maxQty = Math.max(
+    1,
+    ...(stats?.topProducts.map((p) => p.quantity) ?? [1]),
+  );
+  const totalStatus =
+    stats?.statusBreakdown.reduce((sum, entry) => sum + entry.value, 0) ?? 0;
+
+  const cards: {
+    label: string;
+    value: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    color: "primary" | "secondary" | "accent" | "success";
+  }[] = [
+    {
+      label: "تعداد سفارش‌ها",
+      value: toFaDigits(stats?.totalOrders ?? 0),
+      icon: "receipt-outline",
+      color: "primary",
+    },
+    {
+      label: "سفارش‌های پرداخت‌شده",
+      value: toFaDigits(stats?.paidOrders ?? 0),
+      icon: "checkmark-done-outline",
+      color: "secondary",
+    },
+    {
+      label: "مجموع خرید",
+      value: `${formatPrice(stats?.totalRevenue ?? 0)} ت`,
+      icon: "cash-outline",
+      color: "accent",
+    },
+    {
+      label: "میانگین ارزش سفارش",
+      value: `${formatPrice(stats?.averageOrderValue ?? 0)} ت`,
+      icon: "trending-up-outline",
+      color: "success",
+    },
   ];
   const CARD_COLORS = {
     primary: { fg: colors.brand, bg: colors.brandSoft },
@@ -78,14 +229,51 @@ export function DashboardScreen({ navigation }: Props) {
     <View style={styles.screen}>
       <ScreenHeader
         title="داشبورد"
-        subtitle="گزارش فروش و آمار عملکرد"
+        subtitle="خلاصه سفارش‌ها و خریدهای شما"
         icon="analytics"
         onBack={() => navigation.goBack()}
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => load("refresh")}
+            tintColor={colors.brandLight}
+            colors={[colors.brand]}
+            progressBackgroundColor={colors.ink800}
+          />
+        }
+      >
         {loading && !stats ? (
-          <View style={styles.center}><ActivityIndicator color={colors.brand} size="large" /></View>
+          <View style={styles.center}>
+            <ActivityIndicator color={colors.brand} size="large" />
+          </View>
+        ) : error && !stats ? (
+          <View style={styles.center}>
+            <Text style={styles.errorText}>{error}</Text>
+            <Pressable style={styles.retry} onPress={() => load("initial")}>
+              <Text style={styles.retryText}>تلاش دوباره</Text>
+            </Pressable>
+          </View>
+        ) : !stats || stats.totalOrders === 0 ? (
+          <View style={styles.card}>
+            <View style={styles.emptyWrap}>
+              <Ionicons name="bar-chart-outline" size={40} color={colors.muted} />
+              <Text style={styles.emptyTitle}>هنوز سفارشی ثبت نکرده‌اید</Text>
+              <Text style={styles.emptyText}>
+                پس از ثبت اولین سفارش، آمار خرید شما در این بخش نمایش داده می‌شود.
+              </Text>
+              <Pressable
+                style={styles.retry}
+                onPress={() => navigation.navigate("Orders")}
+              >
+                <Text style={styles.retryText}>مشاهده سفارش‌ها</Text>
+              </Pressable>
+            </View>
+          </View>
         ) : (
           <>
             <View style={styles.grid2}>
@@ -103,50 +291,42 @@ export function DashboardScreen({ navigation }: Props) {
               })}
             </View>
 
-            <Text style={styles.sectionTitle}>روند فروش</Text>
+            <Text style={styles.sectionTitle}>روند خرید شش ماه اخیر</Text>
             <View style={styles.card}>
-              {(stats?.salesOverTime ?? []).slice(-14).map((s, i) => (
-                <View key={i} style={styles.barRow}>
+              {stats.monthly.map((m) => (
+                <View key={m.label} style={styles.barRow}>
                   <View style={styles.barTrack}>
                     <View
                       style={[
                         styles.barFill,
-                        { width: `${Math.max(3, (s.revenue / maxRevenue) * 100)}%` },
+                        { width: `${Math.max(3, (m.revenue / maxMonthly) * 100)}%` },
                       ]}
                     />
                   </View>
-                  <Text style={styles.barLabel}>{s.date.slice(5)}</Text>
-                </View>
-              ))}
-            </View>
-
-            <Text style={styles.sectionTitle}>پرفروش‌ترین محصولات</Text>
-            <View style={styles.card}>
-              {(stats?.bestSellingProducts ?? []).slice(0, 5).map((p, i) => (
-                <View key={i} style={styles.bestRow}>
-                  <View style={styles.rank}><Text style={styles.rankText}>{toFaDigits(i + 1)}</Text></View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.bestName} numberOfLines={1}>{p.name}</Text>
-                    <View style={styles.barTrack}>
-                      <View style={[styles.barFill, styles.barFillSecondary, { width: `${Math.max(5, (p.quantitySold / maxQty) * 100)}%` }]} />
-                    </View>
-                  </View>
-                  <Text style={styles.bestQty}>{toFaDigits(p.quantitySold)}</Text>
+                  <Text style={styles.barLabel}>{m.label}</Text>
+                  <Text style={styles.barValue}>{formatPrice(m.revenue)}</Text>
                 </View>
               ))}
             </View>
 
             <Text style={styles.sectionTitle}>وضعیت سفارش‌ها</Text>
             <View style={styles.card}>
-              {(stats?.statusBreakdown ?? []).map((s, i) => {
-                const pct = totalStatus ? Math.round((s.value / totalStatus) * 100) : 0;
-                const col = STATUS_COLORS[s.name] ?? colors.muted;
+              {stats.statusBreakdown.map((s) => {
+                const pct = totalStatus
+                  ? Math.round((s.value / totalStatus) * 100)
+                  : 0;
+                const col = STATUS_COLORS[s.key] ?? colors.muted;
                 return (
-                  <View key={i} style={styles.statusRow}>
+                  <View key={s.key} style={styles.statusRow}>
                     <View style={[styles.dot, { backgroundColor: col }]} />
-                    <Text style={styles.statusName}>{s.name}</Text>
+                    <Text style={styles.statusName}>{s.label}</Text>
                     <View style={styles.statusBar}>
-                      <View style={[styles.statusFill, { width: `${pct}%`, backgroundColor: col }]} />
+                      <View
+                        style={[
+                          styles.statusFill,
+                          { width: `${pct}%`, backgroundColor: col },
+                        ]}
+                      />
                     </View>
                     <Text style={styles.statusPct}>{toFaDigits(pct)}٪</Text>
                   </View>
@@ -154,20 +334,39 @@ export function DashboardScreen({ navigation }: Props) {
               })}
             </View>
 
-            <Text style={styles.sectionTitle}>محصولات پرفروش</Text>
+            <Text style={styles.sectionTitle}>محصولات پرخرید شما</Text>
             <View style={styles.card}>
-              {(stats?.bestSellingProducts ?? []).map((p, i) => (
-                <Pressable
-                  key={i}
-                  style={styles.tableRow}
-                  onPress={() => p.slug && navigation.navigate("ProductDetail", { slug: p.slug })}
-                >
-                  <Text style={styles.tableName} numberOfLines={1}>{p.name}</Text>
-                  <Text style={styles.tableCell}>{toFaDigits(p.quantitySold)}</Text>
-                  <Text style={styles.tableCell}>{formatPrice(p.revenue)} ت</Text>
-                </Pressable>
-              ))}
+              {stats.topProducts.length === 0 ? (
+                <Text style={styles.emptyText}>داده‌ای برای نمایش وجود ندارد.</Text>
+              ) : (
+                stats.topProducts.map((p, i) => (
+                  <View key={p.key} style={styles.bestRow}>
+                    <View style={styles.rank}>
+                      <Text style={styles.rankText}>{toFaDigits(i + 1)}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.bestName} numberOfLines={1}>{p.name}</Text>
+                      <View style={styles.barTrack}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            styles.barFillSecondary,
+                            { width: `${Math.max(5, (p.quantity / maxQty) * 100)}%` },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                    <Text style={styles.bestQty}>{toFaDigits(p.quantity)} عدد</Text>
+                  </View>
+                ))
+              )}
             </View>
+
+            {orders && orders.length > 0 ? (
+              <Text style={styles.note}>
+                آخرین سفارش: {formatFaDate(orders[0]?.createdAt)}
+              </Text>
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -179,6 +378,23 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ink950 },
   content: { padding: spacing.lg, paddingBottom: 100 },
   center: { paddingVertical: 60, alignItems: "center" },
+  errorText: { color: colors.muted, fontSize: 13, textAlign: "center" },
+  emptyWrap: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.lg },
+  emptyTitle: { color: colors.text, fontSize: 15, fontWeight: "800" },
+  emptyText: {
+    color: colors.muted,
+    fontSize: 12,
+    textAlign: "center",
+    lineHeight: 20,
+  },
+  retry: {
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandSoft,
+  },
+  retryText: { color: colors.brand, fontWeight: "800", fontSize: 13 },
   grid2: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   statCard: {
     width: "48%",
@@ -224,7 +440,8 @@ const styles = StyleSheet.create({
   },
   barFill: { height: "100%", backgroundColor: colors.brand, borderRadius: 4 },
   barFillSecondary: { backgroundColor: colors.brandLight },
-  barLabel: { color: colors.muted, fontSize: 10, width: 42, textAlign: "left" },
+  barLabel: { color: colors.muted, fontSize: 11, width: 52, textAlign: "left" },
+  barValue: { color: colors.textDim, fontSize: 10, width: 64, textAlign: "left" },
   bestRow: { flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 10 },
   rank: {
     width: 24,
@@ -236,21 +453,17 @@ const styles = StyleSheet.create({
   },
   rankText: { color: colors.brand, fontSize: 12, fontWeight: "900" },
   bestName: { color: colors.textDim, fontSize: 12, fontWeight: "600", marginBottom: 4 },
-  bestQty: { color: colors.brandLight, fontSize: 13, fontWeight: "800", width: 30, textAlign: "center" },
+  bestQty: { color: colors.brandLight, fontSize: 12, fontWeight: "800", width: 56, textAlign: "center" },
   statusRow: { flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   statusName: { color: colors.textDim, fontSize: 12, width: 90 },
   statusBar: { flex: 1, height: 6, backgroundColor: colors.ink700, borderRadius: 3, overflow: "hidden" },
   statusFill: { height: "100%", borderRadius: 3 },
   statusPct: { color: colors.muted, fontSize: 11, width: 36, textAlign: "center" },
-  tableRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    gap: 8,
+  note: {
+    color: colors.muted,
+    fontSize: 11,
+    textAlign: "center",
+    marginTop: spacing.lg,
   },
-  tableName: { flex: 1, color: colors.text, fontSize: 12, fontWeight: "700" },
-  tableCell: { color: colors.textDim, fontSize: 12, width: 80, textAlign: "center" },
 });

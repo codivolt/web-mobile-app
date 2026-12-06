@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import {
   ActivityIndicator,
@@ -49,6 +49,13 @@ interface AddressFormValues {
   address: string;
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function createRequestId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 const PAYMENT_LABELS: Record<string, string> = {
   card_to_card: "کارت به کارت",
   sheba: "شبا",
@@ -78,6 +85,9 @@ export function CheckoutScreen({ navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
+  // Reused until the order is created so a retry after a timeout cannot
+  // create a second order (the API dedupes on userId + clientRequestId).
+  const clientRequestId = useRef(createRequestId());
 
   const addressForm = useForm<AddressFormValues>({
     defaultValues: { fullName: "", phone: "", province: "", city: "", postalCode: "", address: "" },
@@ -184,8 +194,12 @@ export function CheckoutScreen({ navigation }: Props) {
       setError("لطفاً یک آدرس انتخاب کنید");
       return;
     }
-    if (!selectedDelivery) {
-      setError("لطفاً روش ارسال را انتخاب کنید");
+    if (!selectedDelivery || !UUID_PATTERN.test(selectedDelivery)) {
+      setError("روش ارسال در دسترس نیست؛ صفحه را دوباره باز کنید");
+      return;
+    }
+    if (!selectedPayment || !UUID_PATTERN.test(selectedPayment)) {
+      setError("روش پرداخت در دسترس نیست؛ صفحه را دوباره باز کنید");
       return;
     }
     setSubmitting(true);
@@ -194,15 +208,16 @@ export function CheckoutScreen({ navigation }: Props) {
       const order = await createOrder({
         addressId: selectedId,
         deliveryMethodId: selectedDelivery,
-        paymentMethod: selectedPayment ?? undefined,
+        paymentMethod: selectedPayment,
+        discountCode: discountResult?.valid ? discountCode.trim() : undefined,
+        clientRequestId: clientRequestId.current,
         items: cart.items.map((item) => ({
           productId: item.product.id,
-          productNameSnapshot: item.product.name,
-          unitPrice: Number(item.product.price),
           quantity: item.quantity,
         })),
       });
       setCreatedOrderId(order.id);
+      clientRequestId.current = createRequestId();
       cart.clear();
     } catch (e) {
       setError((e as Error).message);

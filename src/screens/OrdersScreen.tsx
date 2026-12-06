@@ -1,8 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import React, { useEffect, useState } from "react";
-import { Animated, FlatList, Pressable, StyleSheet, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  Animated,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from "react-native";
 
 import { getOrders } from "../api/client";
 import type { Order } from "../api/types";
@@ -17,35 +24,74 @@ import { orderStatusMeta } from "../utils/orderStatus";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Orders">;
 
+const PAGE_SIZE = 10;
+
+/** Appends a page while keeping one row per order id. */
+function mergeOrders(current: Order[], incoming: Order[]): Order[] {
+  const seen = new Set(current.map((order) => order.id));
+  return [...current, ...incoming.filter((order) => !seen.has(order.id))];
+}
+
 export function OrdersScreen({ navigation }: Props) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const headerAnim = useSlideIn(0, 500);
   const listAnim = useSlideIn(100, 500);
 
-  useEffect(() => {
-    (async () => {
+  const loadPage = useCallback(
+    async (targetPage: number, mode: "replace" | "append" | "refresh") => {
+      if (mode === "append") setLoadingMore(true);
+      else if (mode === "refresh") setRefreshing(true);
+      else setLoading(true);
       try {
-        const res = await getOrders();
-        setOrders(res.data);
+        const res = await getOrders(targetPage, PAGE_SIZE);
+        setOrders((current) =>
+          mode === "append" ? mergeOrders(current, res.data) : res.data,
+        );
+        setTotal(res.total ?? res.data.length);
+        setTotalPages(Math.max(res.totalPages ?? 1, 1));
+        setPage(res.page ?? targetPage);
+        setError(null);
       } catch (e) {
         setError((e as Error).message);
       } finally {
         setLoading(false);
+        setLoadingMore(false);
+        setRefreshing(false);
       }
-    })();
-  }, []);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    loadPage(1, "replace");
+  }, [loadPage]);
+
+  const loadMore = () => {
+    if (loading || refreshing || loadingMore || page >= totalPages) return;
+    loadPage(page + 1, "append");
+  };
+
+  const onRefresh = () => {
+    if (loading || refreshing) return;
+    loadPage(1, "refresh");
+  };
 
   if (loading) return <Loading />;
-  if (error) return <ErrorState text={error} />;
+  if (error && orders.length === 0) return <ErrorState text={error} />;
 
   return (
     <View style={styles.screen}>
       <ScreenHeader
         title="سفارش‌ها"
-        subtitle={`${orders.length} سفارش ثبت شده`}
+        subtitle={`${toFaDigits(total || orders.length)} سفارش ثبت شده`}
         icon="receipt"
         onBack={() => navigation.goBack()}
       />
@@ -60,7 +106,31 @@ export function OrdersScreen({ navigation }: Props) {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.4}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.brandLight}
+              colors={[colors.brand]}
+              progressBackgroundColor={colors.ink800}
+            />
+          }
           ListEmptyComponent={<EmptyState text="سفارشی ثبت نشده است" />}
+          ListFooterComponent={
+            loadingMore ? (
+              <Loading />
+            ) : error ? (
+              <Pressable style={styles.more} onPress={onRefresh}>
+                <Text style={styles.moreText}>خطا در دریافت سفارش‌ها؛ تلاش دوباره</Text>
+              </Pressable>
+            ) : page < totalPages ? (
+              <Pressable style={styles.more} onPress={loadMore}>
+                <Text style={styles.moreText}>مشاهده سفارش‌های بیشتر</Text>
+              </Pressable>
+            ) : undefined
+          }
           renderItem={({ item }) => {
             const config = orderStatusMeta(item.status);
             return (
@@ -193,5 +263,20 @@ const styles = StyleSheet.create({
     color: colors.brandLight,
     fontWeight: "800",
     fontSize: 16,
+  },
+  more: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
+    marginBottom: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.ink850,
+  },
+  moreText: {
+    color: colors.brandLight,
+    fontWeight: "700",
+    fontSize: 13,
   },
 });

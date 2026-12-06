@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 
-import { api, clearToken, getToken, mergeGuestCart, setToken } from "../api/client";
+import { api, clearToken, getToken, setToken } from "../api/client";
 import type { AuthResponse, User } from "../api/types";
 
 interface AuthContextValue {
@@ -57,10 +57,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await setToken(result.access_token);
     setTokenState(result.access_token);
     setUser(result.user ?? null);
-    // Merge guest cart into server
-    try {
-      await mergeGuestCart();
-    } catch {}
+    // The guest cart is merged into the server cart by CartContext, which
+    // reacts to the new token.
   };
 
   const logout = async () => {

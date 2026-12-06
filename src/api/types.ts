@@ -173,25 +173,3 @@ export interface SearchSuggestion {
   subtitle?: string;
   href?: string;
 }
-
-export interface DashboardStats {
-  range: { from: string; to: string };
-  summary: {
-    totalOrders: number;
-    paidOrders: number;
-    totalRevenue: number;
-    averageOrderValue: number;
-    uniqueCustomers: number;
-  };
-  bestSellingProducts: Array<{
-    productId: string | null;
-    name: string;
-    slug: string | null;
-    imageUrl: string | null;
-    quantitySold: number;
-    revenue: number;
-  }>;
-  salesOverTime: Array<{ date: string; orders: number; revenue: number }>;
-  statusBreakdown: Array<{ name: string; value: number }>;
-  paymentBreakdown: Array<{ name: string; value: number }>;
-}

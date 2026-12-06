@@ -6,7 +6,6 @@ import type {
   AuthResponse,
   Brand,
   Category,
-  DashboardStats,
   DeliveryMethod,
   DiscountResult,
   Order,
@@ -148,8 +147,6 @@ export const getOrder = (id: string) => api<Order>(`/orders/${id}`);
 
 export interface CreateOrderItem {
   productId: string;
-  productNameSnapshot: string;
-  unitPrice: number;
   quantity: number;
 }
 
@@ -157,6 +154,8 @@ export const createOrder = (body: {
   addressId: string;
   deliveryMethodId?: string;
   paymentMethod?: string;
+  discountCode?: string;
+  clientRequestId?: string;
   items: CreateOrderItem[];
 }) => api<Order>("/orders", { method: "POST", body: JSON.stringify(body) });
 
@@ -225,14 +224,6 @@ export const applyReferral = (referralCode: string) =>
 export const getSearchSuggestions = (q: string, limit = 8) =>
   api<SearchSuggestion[]>(`/search/suggestions?q=${encodeURIComponent(q)}&limit=${limit}`);
 
-export const getDashboardStats = (from?: string, to?: string) => {
-  const params = new URLSearchParams();
-  if (from) params.set("from", from);
-  if (to) params.set("to", to);
-  const qs = params.toString();
-  return api<DashboardStats>(`/dashboard/stats${qs ? `?${qs}` : ""}`);
-};
-
 export const getGuestCart = async (): Promise<{ product: Product; quantity: number }[]> => {
   try {
     const raw = await AsyncStorage.getItem(GUEST_CART_KEY);
@@ -245,29 +236,32 @@ export const getGuestCart = async (): Promise<{ product: Product; quantity: numb
 export const setGuestCart = (items: { product: Product; quantity: number }[]) =>
   AsyncStorage.setItem(GUEST_CART_KEY, JSON.stringify(items));
 
-export const mergeGuestCart = async () => {
-  const guest = await getGuestCart();
-  for (const item of guest) {
-    await api("/cart", {
-      method: "POST",
-      body: JSON.stringify({ productId: item.product.id, quantity: item.quantity }),
-    });
-  }
-  await AsyncStorage.removeItem(GUEST_CART_KEY);
-};
+/** Shape returned by the cart endpoints (see backend `CartItemResponse`). */
+export interface ServerCartItem {
+  id: string;
+  productId: string;
+  product: Product;
+  quantity: number;
+  totalPrice: number;
+}
 
-export const getServerCart = () =>
-  api<{ id: string; productId: string; product: Product; quantity: number; totalPrice: number }[]>("/cart");
+export const getServerCart = () => api<ServerCartItem[]>("/cart");
 
 export const addToServerCart = (productId: string, quantity: number) =>
-  api("/cart", { method: "POST", body: JSON.stringify({ productId, quantity }) });
+  api<ServerCartItem>("/cart", {
+    method: "POST",
+    body: JSON.stringify({ productId, quantity }),
+  });
 
 export const updateServerCartItem = (id: string, quantity: number) =>
-  api(`/cart/${id}`, { method: "PUT", body: JSON.stringify({ quantity }) });
+  api<ServerCartItem>(`/cart/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ quantity }),
+  });
 
 export const removeServerCartItem = (id: string) =>
-  api(`/cart/${id}`, { method: "DELETE" });
+  api<void>(`/cart/${id}`, { method: "DELETE" });
 
-export const clearServerCart = () => api("/cart", { method: "DELETE" });
+export const clearServerCart = () => api<void>("/cart", { method: "DELETE" });
 
 export type { AuthResponse, User };
